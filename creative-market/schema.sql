@@ -89,6 +89,20 @@ begin
 end;
 $$;
 
+create or replace function public.prevent_market_role_escalation()
+returns trigger language plpgsql set search_path = '' as $
+begin
+  if new.role is distinct from old.role
+    and coalesce(auth.role(), '') <> 'service_role' then
+    raise exception 'Profile roles can only be changed by platform administration';
+  end if;
+  return new;
+end;
+$;
+
+create trigger market_profiles_role_guard before update on public.market_profiles
+for each row execute function public.prevent_market_role_escalation();
+
 create trigger market_profiles_updated_at before update on public.market_profiles
 for each row execute function public.set_market_updated_at();
 create trigger market_services_updated_at before update on public.market_services
