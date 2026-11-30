@@ -237,6 +237,16 @@ with check (
 );
 
 
+-- Remove default Data API grants, then grant only what each marketplace table needs.
+revoke all on table
+  public.market_profiles,
+  public.creator_profiles,
+  public.market_services,
+  public.project_requests,
+  public.saved_services,
+  public.commission_ledger
+from public, anon, authenticated;
+
 -- Explicit Data API grants. RLS remains the row-level security boundary.
 grant select on public.market_profiles, public.creator_profiles, public.market_services to anon;
 grant select, insert, update on public.market_profiles, public.creator_profiles to authenticated;
