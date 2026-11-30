@@ -168,7 +168,7 @@ with check (
   (select auth.uid()) = customer_id
   and exists (
     select 1 from public.market_services s
-    where s.id = public.project_requests.service_id and s.creator_id = public.project_requests.creator_id and s.status = 'published'
+    where s.id = public.project_requests.service_id and s.creator_id = public.project_requests.creator_id and s.currency = public.project_requests.currency and s.status = 'published'
   )
 );
 create policy "Creators update requests sent to them"
