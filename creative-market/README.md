@@ -6,12 +6,13 @@ Private development branch: `creative-market-build`
 A premium creative-services marketplace connecting customers with independent designers, developers, videographers and other creative professionals. The intended platform commission is 10% of completed projects.
 
 ## Current implementation
-- Editorial-style responsive marketplace with a custom visual identity
+- Responsive marketplace refreshed to a clean white-and-blue visual system
 - Eight clearly marked sample services for preview; sample creators are not real providers
 - Live service discovery from Supabase
 - Category filters, search and price sorting
 - Service detail pages and saved-service shortlist
-- Supabase email/password authentication
+- Supabase email/password authentication with resend-confirmation, password-reset and password-update flows
+- Signup and password-reset links return to the current site origin; the production URL must be allow-listed in Supabase Auth URL settings
 - Automatic customer profile creation on signup
 - Creator onboarding and public creator profiles; inserting your own creator profile safely promotes your account
 - Creator service publishing, cover-image uploads, editing, pausing and republishing
@@ -45,6 +46,9 @@ Storage:
 
 Row Level Security is enabled on all marketplace tables. Data API grants use least privilege. The commission ledger is private to trusted service-role operations and authenticated admins whose Supabase Auth `app_metadata.role` is set to `admin`. The admin dashboard also uses this trusted claim for moderation.
 
+## Email delivery requirements
+The frontend can request signup verification, resend verification and password reset emails. Actual delivery is controlled by Supabase Auth. The built-in SMTP service is restricted to organization team addresses and currently limited to 2 emails per hour; configure a custom SMTP provider in Supabase Authentication > Emails > SMTP Settings before public signups. Do not disable email confirmation as a workaround. Also add the production Vercel URL to Authentication > URL Configuration as the Site URL and an allowed redirect URL.
+
 ## Commission and payment boundaries
 The creator enters the agreed project price when accepting a request. When the customer confirms delivery, a database trigger records that agreed amount and calculates a 10% commission in the private ledger. The ledger entry starts as pending.
 
@@ -54,21 +58,21 @@ There is **no payment processing, escrow, customer-money custody, automatic sett
 - Database transaction test: customer request → creator accepts with agreed amount → work starts → delivery → customer confirms → private 10% commission ledger entry. A $100 test project produced a $10 pending commission entry.
 - Creator profile insert trigger tested inside a rolled-back transaction.
 - Project-message access tested between customer and creator in a rolled-back transaction.
-- Front-end JavaScript syntax and CSS brace checks passed.
+- Earlier frontend JavaScript syntax and CSS checks passed before the latest auth/UI refresh; latest deployment is READY, but the refreshed code still needs a real-browser test.
 - Mocked interaction tests passed for live service discovery, service details, project request submission, creator onboarding, image upload, listing publishing/editing/pausing, agreed-price acceptance, customer completion, project chat, report submission and admin moderation/commission controls.
 - Test records were rolled back and not retained.
-- No public deployment has been made.
+- Public Vercel production deployment is READY at `https://kairos-creative-market-kairos-1b45.vercel.app` (manual static snapshot; Git auto-deploy is not connected).
 
-These are database and mocked UI tests, not yet a full real-browser end-to-end test.
+These are database and mocked UI tests, not yet a full real-browser end-to-end test. The current production deployment is a static snapshot and does not auto-deploy from GitHub.
 
 ## Remaining launch work
 1. Test real signup, email verification and sign-in in a browser.
 2. Test creator image upload, listing management and project chat with two separate real test accounts.
-3. Add account recovery, profile editing, provider verification and support.
+3. Complete real-browser testing of resend verification and password recovery; then add profile editing, provider verification and support.
 4. Add notifications and richer project history.
 5. Build and test a trusted commission settlement and provider payout workflow.
 6. Configure Auth security settings, including leaked-password protection.
-7. Review the pre-existing `public.rls_auto_enable()` SECURITY DEFINER function flagged by Supabase; it predates this marketplace work and was not changed. Supabase also reports leaked-password protection is disabled.
+7. `public.rls_auto_enable()` remains installed as an event trigger, but direct execution by PUBLIC, anon and authenticated roles has been revoked. Enable leaked-password protection in Supabase Auth settings.
 8. Assign the owner admin account using `ADMIN_SETUP.md` and verify its trusted Auth claim.
 9. Agree compliant payment, tax and operating arrangements for each supported country.
 10. Complete desktop/mobile visual, accessibility and real-browser tests before any deployment.
