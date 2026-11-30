@@ -121,7 +121,7 @@ create policy "Creator profiles and own profile are discoverable"
 on public.market_profiles for select to anon, authenticated
 using (role = 'creator' or (select auth.uid()) = user_id);
 create policy "Members create their own profile"
-on public.market_profiles for insert to authenticated with check ((select auth.uid()) = user_id);
+on public.market_profiles for insert to authenticated with check ((select auth.uid()) = user_id and role = 'customer');
 create policy "Members update their own profile"
 on public.market_profiles for update to authenticated
 using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
