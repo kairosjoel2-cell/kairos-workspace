@@ -48,6 +48,7 @@ create table public.project_requests (
   creator_id uuid not null references public.market_profiles(user_id) on delete restrict,
   brief text not null check (char_length(btrim(brief)) between 20 and 3000),
   budget_amount numeric(12,2) check (budget_amount is null or budget_amount > 0),
+  agreed_amount numeric(12,2) check (agreed_amount is null or agreed_amount > 0),
   currency char(3) not null default 'USD',
   requested_timeline text check (requested_timeline is null or char_length(requested_timeline) <= 100),
   status public.request_status not null default 'requested',
@@ -193,6 +194,13 @@ begin
   end if;
 
   if (select auth.uid()) = old.creator_id then
+    if old.status = 'requested' and new.status = 'accepted' then
+      if new.agreed_amount is null or new.agreed_amount <= 0 then
+        raise exception 'Enter the agreed project price before accepting';
+      end if;
+    elsif new.agreed_amount is distinct from old.agreed_amount then
+      raise exception 'The agreed project price can only be set when accepting';
+    end if;
     if not (
       (old.status = 'requested' and new.status in ('accepted','declined'))
       or (old.status = 'accepted' and new.status in ('in_progress','cancelled'))
@@ -201,6 +209,9 @@ begin
       raise exception 'This creator status transition is not allowed';
     end if;
   elsif (select auth.uid()) = old.customer_id then
+    if new.agreed_amount is distinct from old.agreed_amount then
+      raise exception 'Customers cannot change the agreed project price';
+    end if;
     if old.status <> 'delivered' or new.status not in ('completed','cancelled') then
       raise exception 'Customers can only confirm or cancel delivered work';
     end if;
@@ -282,3 +293,23 @@ end;
 $$;
 revoke all on function public.become_market_creator() from public, anon;
 grant execute on function public.become_market_creator() to authenticated;
+create or replace function public.record_market_commission_on_completion()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.status = 'completed' and old.status is distinct from 'completed' then
+    if new.agreed_amount is null or new.agreed_amount <= 0 then
+      raise exception 'A completed project must have an agreed amount';
+    end if;
+    insert into public.commission_ledger (request_id, gross_amount, currency)
+    values (new.id, new.agreed_amount, new.currency)
+    on conflict (request_id) do nothing;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger project_requests_commission_on_completion
+after update of status on public.project_requests
+for each row execute function public.record_market_commission_on_completion();
+revoke all on function public.record_market_commission_on_completion() from public, anon, authenticated;
+
