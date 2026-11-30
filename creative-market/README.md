@@ -55,7 +55,7 @@ There is **no payment processing, escrow, customer-money custody, automatic sett
 - Creator profile insert trigger tested inside a rolled-back transaction.
 - Project-message access tested between customer and creator in a rolled-back transaction.
 - Front-end JavaScript syntax and CSS brace checks passed.
-- Mocked interaction tests passed for live service discovery, service details, project request submission, creator onboarding, listing publishing, agreed-price acceptance and customer completion actions.
+- Mocked interaction tests passed for live service discovery, service details, project request submission, creator onboarding, image upload, listing publishing/editing/pausing, agreed-price acceptance, customer completion, project chat, report submission and admin moderation/commission controls.
 - Test records were rolled back and not retained.
 - No public deployment has been made.
 
@@ -68,9 +68,10 @@ These are database and mocked UI tests, not yet a full real-browser end-to-end t
 4. Add notifications and richer project history.
 5. Build and test a trusted commission settlement and provider payout workflow.
 6. Configure Auth security settings, including leaked-password protection.
-7. Review the pre-existing `public.rls_auto_enable()` SECURITY DEFINER function flagged by Supabase; it was not created or changed by this marketplace work.
-8. Agree compliant payment, tax and operating arrangements for each supported country.
-9. Complete desktop/mobile visual, accessibility and real-browser tests before any deployment.
+7. Review the pre-existing `public.rls_auto_enable()` SECURITY DEFINER function flagged by Supabase; it predates this marketplace work and was not changed. Supabase also reports leaked-password protection is disabled.
+8. Assign the owner admin account using `ADMIN_SETUP.md` and verify its trusted Auth claim.
+9. Agree compliant payment, tax and operating arrangements for each supported country.
+10. Complete desktop/mobile visual, accessibility and real-browser tests before any deployment.
 
 ## Local preview
 Open `index.html` in a modern browser. The page loads Supabase JS v2 from jsDelivr and uses the project's public publishable key. Never place a Supabase secret/service-role key in browser code.
