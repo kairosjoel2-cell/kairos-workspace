@@ -2,7 +2,7 @@
 -- Apply only to a dedicated project after reviewing the target Supabase project.
 create extension if not exists pgcrypto;
 
-create type public.market_profile_role as enum ('customer','creator');
+create type public.market_profile_role as enum ('customer','creator','admin');
 create type public.service_status as enum ('draft','published','paused');
 create type public.request_status as enum ('requested','accepted','declined','in_progress','delivered','completed','cancelled');
 
@@ -402,3 +402,108 @@ grant select, insert on public.project_messages to authenticated;
 create policy "Service role manages private commission ledger"
 on public.commission_ledger for all to service_role
 using (true) with check (true);
+
+-- Reports and admin-only moderation/commission operations.
+create table if not exists public.market_reports (
+  id uuid primary key default gen_random_uuid(),
+  reporter_id uuid not null references public.market_profiles(user_id) on delete restrict,
+  service_id uuid not null references public.market_services(id) on delete restrict,
+  reported_creator_id uuid not null references public.market_profiles(user_id) on delete restrict,
+  reason text not null check (char_length(btrim(reason)) between 5 and 80),
+  details text check (details is null or char_length(details) <= 1500),
+  status text not null default 'open' check (status in ('open','under_review','resolved','dismissed')),
+  created_at timestamptz not null default now(),
+  unique (reporter_id, service_id),
+  check (reporter_id <> reported_creator_id)
+);
+create index if not exists market_reports_status_idx on public.market_reports(status, created_at desc);
+alter table public.market_reports enable row level security;
+revoke all on table public.market_reports from public, anon, authenticated;
+grant select, insert, update on public.market_reports to authenticated;
+
+create policy "Members submit reports about published services"
+on public.market_reports for insert to authenticated
+with check (
+  (select auth.uid()) = reporter_id
+  and reporter_id <> reported_creator_id
+  and exists (
+    select 1 from public.market_services s
+    where s.id = public.market_reports.service_id
+      and s.creator_id = public.market_reports.reported_creator_id
+      and s.status = 'published'
+  )
+);
+create policy "Members read their own reports"
+on public.market_reports for select to authenticated
+using ((select auth.uid()) = reporter_id);
+
+-- Admin is assigned only through trusted Auth app_metadata and a service-role profile update.
+create policy "Admins review all reports"
+on public.market_reports for select to authenticated
+using ((select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
+create policy "Admins update reports"
+on public.market_reports for update to authenticated
+using ((select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
+with check ((select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
+create policy "Admins review all marketplace profiles"
+on public.market_profiles for select to authenticated
+using ((select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
+create policy "Admins review creator profiles"
+on public.creator_profiles for select to authenticated
+using ((select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
+create policy "Admins moderate marketplace services"
+on public.market_services for select to authenticated
+using ((select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
+create policy "Admins update marketplace services"
+on public.market_services for update to authenticated
+using ((select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
+with check ((select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
+create policy "Admins read private commission ledger"
+on public.commission_ledger for select to authenticated
+using ((select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
+create policy "Admins settle private commission ledger"
+on public.commission_ledger for update to authenticated
+using ((select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
+with check ((select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
+grant select, update on public.commission_ledger to authenticated;
+
+create or replace function public.guard_market_admin_updates()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if tg_table_name = 'commission_ledger' then
+    if new.request_id is distinct from old.request_id
+      or new.gross_amount is distinct from old.gross_amount
+      or new.currency is distinct from old.currency
+      or new.commission_rate is distinct from old.commission_rate
+      or new.created_at is distinct from old.created_at then
+      raise exception 'Commission calculation details are immutable';
+    end if;
+    if old.settlement_status <> 'pending'
+      or new.settlement_status not in ('settled','waived') then
+      raise exception 'Only pending commission entries can be settled or waived';
+    end if;
+    if new.settlement_status = 'settled' and new.settled_at is null then
+      raise exception 'A settlement timestamp is required';
+    end if;
+    if new.settlement_status = 'waived' and new.settled_at is not null then
+      raise exception 'A waived commission must not have a settlement timestamp';
+    end if;
+  elsif tg_table_name = 'market_reports' then
+    if new.reporter_id is distinct from old.reporter_id
+      or new.service_id is distinct from old.service_id
+      or new.reported_creator_id is distinct from old.reported_creator_id
+      or new.reason is distinct from old.reason
+      or new.details is distinct from old.details
+      or new.created_at is distinct from old.created_at then
+      raise exception 'Report details are immutable';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+create trigger commission_ledger_admin_guard
+before update on public.commission_ledger
+for each row execute function public.guard_market_admin_updates();
+create trigger market_reports_admin_guard
+before update on public.market_reports
+for each row execute function public.guard_market_admin_updates();
