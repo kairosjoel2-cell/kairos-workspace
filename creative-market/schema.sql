@@ -93,7 +93,7 @@ create or replace function public.prevent_market_role_escalation()
 returns trigger language plpgsql set search_path = '' as $$
 begin
   if new.role is distinct from old.role
-    and coalesce(auth.role(), '') <> 'service_role' then
+    and current_user not in ('postgres','service_role','supabase_admin') then
     raise exception 'Profile roles can only be changed by platform administration';
   end if;
   return new;
@@ -132,7 +132,7 @@ create policy "Creators manage their own profile"
 on public.creator_profiles for insert to authenticated
 with check (
   (select auth.uid()) = user_id
-  and exists (select 1 from public.market_profiles p where p.user_id = user_id and p.role = 'creator')
+  and exists (select 1 from public.market_profiles p where p.user_id = public.creator_profiles.user_id and p.role = 'creator')
 );
 create policy "Creators update their own profile"
 on public.creator_profiles for update to authenticated
@@ -167,7 +167,7 @@ with check (
   (select auth.uid()) = customer_id
   and exists (
     select 1 from public.market_services s
-    where s.id = service_id and s.creator_id = creator_id and s.status = 'published'
+    where s.id = public.project_requests.service_id and s.creator_id = public.project_requests.creator_id and s.status = 'published'
   )
 );
 create policy "Creators update requests sent to them"
@@ -216,8 +216,14 @@ for each row execute function public.guard_project_request_transition();
 
 create policy "Members manage their own saved services"
 on public.saved_services for all to authenticated
-using ((select auth.uid()) = customer_id)
-with check ((select auth.uid()) = customer_id);
+using (
+  (select auth.uid()) = customer_id
+  and exists (select 1 from public.market_services s where s.id = public.saved_services.service_id and s.status = 'published')
+)
+with check (
+  (select auth.uid()) = customer_id
+  and exists (select 1 from public.market_services s where s.id = public.saved_services.service_id and s.status = 'published')
+);
 
 
 -- Explicit Data API grants. RLS remains the row-level security boundary.
@@ -230,3 +236,49 @@ grant select, insert, update, delete on public.saved_services to authenticated;
 
 -- Deliberately no anon/authenticated policies on commission_ledger.
 -- Commission records must be written and settled by a trusted server-side process.
+
+-- Auth onboarding: new accounts receive a customer profile automatically.
+create or replace function public.handle_market_new_user()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare candidate_name text;
+begin
+  candidate_name := coalesce(
+    nullif(btrim(new.raw_user_meta_data ->> 'display_name'), ''),
+    nullif(split_part(coalesce(new.email, ''), '@', 1), '')
+  );
+  if candidate_name is null or char_length(candidate_name) < 2 then
+    candidate_name := 'New member';
+  end if;
+  insert into public.market_profiles (user_id, display_name, country, role)
+  values (
+    new.id,
+    left(candidate_name, 80),
+    nullif(left(btrim(coalesce(new.raw_user_meta_data ->> 'country', '')), 80), ''),
+    'customer'
+  )
+  on conflict (user_id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_market_auth_user_created on auth.users;
+create trigger on_market_auth_user_created
+after insert on auth.users
+for each row execute function public.handle_market_new_user();
+revoke all on function public.handle_market_new_user() from public, anon, authenticated;
+
+-- Creators explicitly opt in; the RPC can only promote the caller's own profile.
+create or replace function public.become_market_creator()
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then
+    raise exception 'You must be signed in to become a creator';
+  end if;
+  update public.market_profiles set role = 'creator' where user_id = auth.uid();
+  if not found then
+    raise exception 'Marketplace profile was not found';
+  end if;
+end;
+$$;
+revoke all on function public.become_market_creator() from public, anon;
+grant execute on function public.become_market_creator() to authenticated;
