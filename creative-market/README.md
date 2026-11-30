@@ -15,6 +15,7 @@ A curated marketplace connecting customers with independent creative professiona
 - Automatic customer profile creation on signup
 - Creator onboarding and creator-profile publishing
 - Creator service publishing to the live marketplace
+- Creator cover-image uploads to a public image bucket with per-creator upload paths and a 5 MB image limit
 - Authenticated project requests stored in Supabase
 - Creator/customer request workflow: accept with agreed price, start, deliver, confirm completion
 - Private 10% commission ledger entry created only when a customer confirms completion
@@ -24,6 +25,9 @@ A curated marketplace connecting customers with independent creative professiona
 
 ## Backend
 Marketplace schema has been applied to the existing Supabase project named **kairos ai** (`ceplegtjoiikikrccgns`). Existing KAIROS AI tables and the separate school registrations table were not modified.
+
+Marketplace tables and storage:
+- Public `market-assets` bucket for service cover images (JPG, PNG, WebP; 5 MB max)
 
 Marketplace tables:
 - `market_profiles`
