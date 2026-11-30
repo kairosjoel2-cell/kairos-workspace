@@ -3,7 +3,8 @@
 Private branch: `creative-market-build`
 
 ## Automated/static checks completed
-- [x] Inline JavaScript parses successfully.
+- [x] Earlier inline JavaScript syntax check passed before the latest authentication/UI refresh.
+- [ ] Re-run a full JavaScript parser and real-browser test against the latest refresh.
 - [x] CSS braces are balanced.
 - [x] Static HTML IDs are unique.
 - [x] Keyboard-accessible service cards and dialog semantics are present.
@@ -18,6 +19,7 @@ Private branch: `creative-market-build`
 - [x] Mocked admin dashboard tests pass for report review and commission settlement controls.
 - [x] User-supplied listing titles and creator names are escaped in rendered cards (XSS smoke test).
 - [x] Report submission UI and admin report actions are present.
+- [x] Signup email redirect, resend-confirmation, password-reset and password-update flows are implemented in the frontend.
 
 ## Database tests completed
 - [x] Signup trigger creates a customer profile.
@@ -36,9 +38,11 @@ Private branch: `creative-market-build`
 - [x] Commission ledger is inaccessible to anon/authenticated roles and remains available to service_role.
 - [x] Test users and test rows were rolled back.
 
-## Still required before deployment
+## Still required after the current deployment
 - [ ] Open the site in a real browser on desktop and mobile.
-- [ ] Test real email signup, verification and login.
+- [ ] Configure custom SMTP in Supabase; built-in SMTP only sends to team addresses and is limited to 2 emails/hour.
+- [ ] Add `https://kairos-creative-market-kairos-1b45.vercel.app` to Supabase Auth Site URL and allowed redirect URLs.
+- [ ] Test real email signup, resend, verification, password reset and login.
 - [ ] Test with two independent real test accounts (one customer, one creator).
 - [ ] Upload a real cover image and verify public rendering.
 - [ ] Verify listing edits and pause/republish from the creator account.
@@ -46,8 +50,8 @@ Private branch: `creative-market-build`
 - [ ] Verify request lifecycle and commission ledger using real test accounts.
 - [ ] Test accessibility, keyboard navigation, contrast and responsive layouts.
 - [ ] Set up the trusted admin account and verify app_metadata role claims.
-- [ ] Enable leaked-password protection and review Auth redirect settings.
+- [ ] Enable leaked-password protection in Supabase Auth settings.
 - [ ] Complete policies, moderation, support and payment/settlement decisions.
 
 ## Deployment rule
-Do not create a public deployment until every required test above has passed and launch blockers are resolved.
+The current deployment is a public preview of the marketplace. Do not invite real customers or treat it as launch-ready until every required test above has passed and launch blockers are resolved.
