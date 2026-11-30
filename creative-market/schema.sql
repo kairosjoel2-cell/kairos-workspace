@@ -364,3 +364,37 @@ using (
   bucket_id = 'market-assets'
   and (storage.foldername(name))[1] = (select auth.uid())::text
 );
+
+-- Private messages are visible only to the two participants in a project request.
+create table if not exists public.project_messages (
+  id uuid primary key default gen_random_uuid(),
+  request_id uuid not null references public.project_requests(id) on delete cascade,
+  sender_id uuid not null references public.market_profiles(user_id) on delete restrict,
+  body text not null check (char_length(btrim(body)) between 1 and 4000),
+  created_at timestamptz not null default now()
+);
+create index if not exists project_messages_request_idx
+on public.project_messages(request_id, created_at);
+alter table public.project_messages enable row level security;
+
+create policy "Project participants read messages"
+on public.project_messages for select to authenticated
+using (
+  exists (
+    select 1 from public.project_requests r
+    where r.id = public.project_messages.request_id
+      and ((select auth.uid()) = r.customer_id or (select auth.uid()) = r.creator_id)
+  )
+);
+create policy "Project participants send messages"
+on public.project_messages for insert to authenticated
+with check (
+  (select auth.uid()) = sender_id
+  and exists (
+    select 1 from public.project_requests r
+    where r.id = public.project_messages.request_id
+      and ((select auth.uid()) = r.customer_id or (select auth.uid()) = r.creator_id)
+  )
+);
+revoke all on table public.project_messages from public, anon, authenticated;
+grant select, insert on public.project_messages to authenticated;
