@@ -13,7 +13,7 @@ A premium creative-services marketplace connecting customers with independent de
 - Service detail pages and saved-service shortlist
 - Supabase email/password authentication
 - Automatic customer profile creation on signup
-- Creator onboarding and public creator profiles
+- Creator onboarding and public creator profiles; inserting your own creator profile safely promotes your account
 - Creator service publishing, cover-image uploads, editing, pausing and republishing
 - Customer project requests saved to Supabase
 - Creator acceptance with agreed price, work-start and delivery status
@@ -52,7 +52,7 @@ There is **no payment processing, escrow, customer-money custody, automatic sett
 
 ## Testing completed so far
 - Database transaction test: customer request → creator accepts with agreed amount → work starts → delivery → customer confirms → private 10% commission ledger entry. A $100 test project produced a $10 pending commission entry.
-- Creator role promotion RPC tested inside a rolled-back transaction.
+- Creator profile insert trigger tested inside a rolled-back transaction.
 - Project-message access tested between customer and creator in a rolled-back transaction.
 - Front-end JavaScript syntax and CSS brace checks passed.
 - Mocked interaction tests passed for live service discovery, service details, project request submission, creator onboarding, listing publishing, agreed-price acceptance and customer completion actions.
