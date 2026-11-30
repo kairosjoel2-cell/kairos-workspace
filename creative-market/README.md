@@ -19,6 +19,8 @@ A premium creative-services marketplace connecting customers with independent de
 - Creator acceptance with agreed price, work-start and delivery status
 - Customer completion confirmation
 - Private project messaging between the assigned customer and creator
+- Listing reports and an admin moderation queue
+- Admin commission review with settle/waive controls
 - Private commission ledger entry automatically created on customer-confirmed completion
 - Customer and creator workspace with request history and actions
 - Browser-local shortlist for guests; signed-in saved services sync to Supabase
@@ -32,6 +34,7 @@ Tables:
 - `market_services`
 - `project_requests`
 - `project_messages`
+- `market_reports`
 - `saved_services`
 - `commission_ledger`
 
@@ -40,7 +43,7 @@ Storage:
 - JPG, PNG and WebP only; 5 MB maximum
 - Upload paths are scoped to each creator's user ID
 
-Row Level Security is enabled on all marketplace tables. Data API grants use least privilege. The commission ledger has no client access; only trusted server-side access is permitted.
+Row Level Security is enabled on all marketplace tables. Data API grants use least privilege. The commission ledger is private to trusted service-role operations and authenticated admins whose Supabase Auth `app_metadata.role` is set to `admin`. The admin dashboard also uses this trusted claim for moderation.
 
 ## Commission and payment boundaries
 The creator enters the agreed project price when accepting a request. When the customer confirms delivery, a database trigger records that agreed amount and calculates a 10% commission in the private ledger. The ledger entry starts as pending.
@@ -61,7 +64,7 @@ These are database and mocked UI tests, not yet a full real-browser end-to-end t
 ## Remaining launch work
 1. Test real signup, email verification and sign-in in a browser.
 2. Test creator image upload, listing management and project chat with two separate real test accounts.
-3. Add account recovery, profile editing, moderation, reporting, provider verification and support.
+3. Add account recovery, profile editing, provider verification and support.
 4. Add notifications and richer project history.
 5. Build and test a trusted commission settlement and provider payout workflow.
 6. Configure Auth security settings, including leaked-password protection.
