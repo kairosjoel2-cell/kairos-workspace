@@ -398,3 +398,7 @@ with check (
 );
 revoke all on table public.project_messages from public, anon, authenticated;
 grant select, insert on public.project_messages to authenticated;
+
+create policy "Service role manages private commission ledger"
+on public.commission_ledger for all to service_role
+using (true) with check (true);
