@@ -133,7 +133,7 @@ create policy "Creators manage their own profile"
 on public.creator_profiles for insert to authenticated
 with check (
   (select auth.uid()) = user_id
-  and exists (select 1 from public.market_profiles p where p.user_id = public.creator_profiles.user_id and p.role = 'creator')
+  and exists (select 1 from public.market_profiles p where p.user_id = public.creator_profiles.user_id and p.role in ('creator','admin'))
 );
 create policy "Creators update their own profile"
 on public.creator_profiles for update to authenticated
@@ -288,21 +288,26 @@ after insert on auth.users
 for each row execute function public.handle_market_new_user();
 revoke all on function public.handle_market_new_user() from public, anon, authenticated;
 
--- Creators explicitly opt in; the RPC can only promote the caller's own profile.
-create or replace function public.become_market_creator()
-returns void language plpgsql security definer set search_path = '' as $$
+-- Inserting the caller's own creator profile opts them into creator status.
+create or replace function public.promote_market_profile_to_creator()
+returns trigger language plpgsql security definer set search_path = '' as $$
 begin
-  if auth.uid() is null then
-    raise exception 'You must be signed in to become a creator';
+  update public.market_profiles set role = 'creator'
+  where user_id = new.user_id and role = 'customer';
+  if not exists (
+    select 1 from public.market_profiles p
+    where p.user_id = new.user_id and p.role in ('creator','admin')
+  ) then
+    raise exception 'A marketplace profile is required before creating a creator profile';
   end if;
-  update public.market_profiles set role = 'creator' where user_id = auth.uid();
-  if not found then
-    raise exception 'Marketplace profile was not found';
-  end if;
+  return new;
 end;
 $$;
-revoke all on function public.become_market_creator() from public, anon;
-grant execute on function public.become_market_creator() to authenticated;
+create trigger creator_profile_promote_member
+before insert on public.creator_profiles
+for each row execute function public.promote_market_profile_to_creator();
+revoke all on function public.promote_market_profile_to_creator() from public, anon, authenticated;
+
 create or replace function public.record_market_commission_on_completion()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
