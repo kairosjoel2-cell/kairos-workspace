@@ -166,7 +166,7 @@ using ((select auth.uid()) = customer_id)
 with check ((select auth.uid()) = customer_id);
 
 create or replace function public.guard_project_request_transition()
-returns trigger language plpgsql set search_path = '' as $
+returns trigger language plpgsql set search_path = '' as $$
 begin
   if new.service_id is distinct from old.service_id
     or new.customer_id is distinct from old.customer_id
@@ -195,7 +195,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 create trigger project_requests_guard_update before update on public.project_requests
 for each row execute function public.guard_project_request_transition();
