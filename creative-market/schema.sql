@@ -323,3 +323,44 @@ after update of status on public.project_requests
 for each row execute function public.record_market_commission_on_completion();
 revoke all on function public.record_market_commission_on_completion() from public, anon, authenticated;
 
+
+-- Public creator portfolio images; uploads are restricted to each creator's own folder.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('market-assets','market-assets',true,5242880,array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update
+set public = excluded.public,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+create policy "Public read marketplace assets"
+on storage.objects for select to anon, authenticated
+using (bucket_id = 'market-assets');
+
+create policy "Creators upload their own marketplace assets"
+on storage.objects for insert to authenticated
+with check (
+  bucket_id = 'market-assets'
+  and (storage.foldername(name))[1] = (select auth.uid())::text
+  and exists (
+    select 1 from public.market_profiles p
+    where p.user_id = (select auth.uid()) and p.role = 'creator'
+  )
+);
+
+create policy "Creators update their own marketplace assets"
+on storage.objects for update to authenticated
+using (
+  bucket_id = 'market-assets'
+  and (storage.foldername(name))[1] = (select auth.uid())::text
+)
+with check (
+  bucket_id = 'market-assets'
+  and (storage.foldername(name))[1] = (select auth.uid())::text
+);
+
+create policy "Creators delete their own marketplace assets"
+on storage.objects for delete to authenticated
+using (
+  bucket_id = 'market-assets'
+  and (storage.foldername(name))[1] = (select auth.uid())::text
+);
