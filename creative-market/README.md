@@ -16,6 +16,8 @@ A curated marketplace connecting customers with independent creative professiona
 - Creator onboarding and creator-profile publishing
 - Creator service publishing to the live marketplace
 - Authenticated project requests stored in Supabase
+- Creator/customer request workflow: accept with agreed price, start, deliver, confirm completion
+- Private 10% commission ledger entry created only when a customer confirms completion
 - Customer/creator request visibility in workspace
 - Browser-local shortlist for guests, synced for signed-in members
 - Responsive mobile navigation and keyboard search shortcut
@@ -38,7 +40,7 @@ Row Level Security is enabled on all six tables. Correlated policy references we
 - Live creator listings and live project requests require Supabase Auth accounts.
 - Email confirmation behaviour depends on the project's Auth settings.
 - No payment processing, escrow, customer-money custody, dispute handling or automatic commission settlement is implemented.
-- The 10% commission is a business rule to implement in a trusted server-side workflow after completion; never accept commission values from the browser.
+- The 10% commission rate is stored server-side. When a customer confirms completion, a database trigger records the agreed project amount and a private 10% commission entry. Settlement and proof of provider payment remain manual; never accept commission values from the browser.
 - No public deployment has been made from this branch.
 
 ## Remaining work before launch
