@@ -18,7 +18,7 @@ Private branch: `creative-market-build`
 
 ## Database tests completed
 - [x] Signup trigger creates a customer profile.
-- [x] Creator promotion RPC works for the signed-in user.
+- [x] Creator profile insertion safely promotes the signed-in user to creator.
 - [x] Customer can submit a request for a published service.
 - [x] Creator can accept only with an agreed project amount.
 - [x] Creator can move a request through in-progress and delivered.
