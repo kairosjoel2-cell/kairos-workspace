@@ -1,0 +1,159 @@
+-- KAIROS Creative Market: initial database schema
+-- Apply only to a dedicated project after reviewing the target Supabase project.
+create extension if not exists pgcrypto;
+
+create type public.market_profile_role as enum ('customer','creator');
+create type public.service_status as enum ('draft','published','paused');
+create type public.request_status as enum ('requested','accepted','declined','in_progress','delivered','completed','cancelled');
+
+create table public.market_profiles (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  display_name text not null check (char_length(btrim(display_name)) between 2 and 80),
+  avatar_url text,
+  country text check (country is null or char_length(country) <= 80),
+  role public.market_profile_role not null default 'customer',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table public.creator_profiles (
+  user_id uuid primary key references public.market_profiles(user_id) on delete cascade,
+  headline text not null check (char_length(btrim(headline)) between 5 and 120),
+  bio text not null check (char_length(btrim(bio)) between 20 and 1800),
+  skills text[] not null default '{}',
+  portfolio_url text,
+  verified_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create table public.market_services (
+  id uuid primary key default gen_random_uuid(),
+  creator_id uuid not null references public.market_profiles(user_id) on delete cascade,
+  title text not null check (char_length(btrim(title)) between 8 and 120),
+  category text not null check (char_length(btrim(category)) between 2 and 60),
+  description text not null check (char_length(btrim(description)) between 30 and 2500),
+  cover_url text,
+  price_amount numeric(12,2) not null check (price_amount > 0),
+  currency char(3) not null default 'USD',
+  delivery_days integer not null check (delivery_days between 1 and 180),
+  status public.service_status not null default 'draft',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table public.project_requests (
+  id uuid primary key default gen_random_uuid(),
+  service_id uuid not null references public.market_services(id) on delete restrict,
+  customer_id uuid not null references public.market_profiles(user_id) on delete restrict,
+  creator_id uuid not null references public.market_profiles(user_id) on delete restrict,
+  brief text not null check (char_length(btrim(brief)) between 20 and 3000),
+  budget_amount numeric(12,2) check (budget_amount is null or budget_amount > 0),
+  currency char(3) not null default 'USD',
+  requested_timeline text check (requested_timeline is null or char_length(requested_timeline) <= 100),
+  status public.request_status not null default 'requested',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (customer_id <> creator_id)
+);
+
+create table public.saved_services (
+  customer_id uuid not null references public.market_profiles(user_id) on delete cascade,
+  service_id uuid not null references public.market_services(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (customer_id, service_id)
+);
+
+-- Private commission ledger. No browser role receives access to this table.
+create table public.commission_ledger (
+  id uuid primary key default gen_random_uuid(),
+  request_id uuid not null unique references public.project_requests(id) on delete restrict,
+  gross_amount numeric(12,2) not null check (gross_amount > 0),
+  currency char(3) not null,
+  commission_rate numeric(5,4) not null default 0.1000 check (commission_rate between 0 and 1),
+  commission_amount numeric(12,2) generated always as (round(gross_amount * commission_rate, 2)) stored,
+  settlement_status text not null default 'pending' check (settlement_status in ('pending','settled','waived')),
+  settled_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create index market_services_creator_idx on public.market_services(creator_id);
+create index market_services_discovery_idx on public.market_services(status, category, created_at desc);
+create index project_requests_customer_idx on public.project_requests(customer_id, created_at desc);
+create index project_requests_creator_idx on public.project_requests(creator_id, created_at desc);
+
+create or replace function public.set_market_updated_at()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+create trigger market_profiles_updated_at before update on public.market_profiles
+for each row execute function public.set_market_updated_at();
+create trigger market_services_updated_at before update on public.market_services
+for each row execute function public.set_market_updated_at();
+create trigger project_requests_updated_at before update on public.project_requests
+for each row execute function public.set_market_updated_at();
+
+alter table public.market_profiles enable row level security;
+alter table public.creator_profiles enable row level security;
+alter table public.market_services enable row level security;
+alter table public.project_requests enable row level security;
+alter table public.saved_services enable row level security;
+alter table public.commission_ledger enable row level security;
+
+create policy "Profiles are visible to signed-in members"
+on public.market_profiles for select to authenticated using (true);
+create policy "Members create their own profile"
+on public.market_profiles for insert to authenticated with check ((select auth.uid()) = user_id);
+create policy "Members update their own profile"
+on public.market_profiles for update to authenticated
+using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+
+create policy "Creator profiles are public"
+on public.creator_profiles for select to anon, authenticated using (true);
+create policy "Creators manage their own profile"
+on public.creator_profiles for insert to authenticated
+with check ((select auth.uid()) = user_id);
+create policy "Creators update their own profile"
+on public.creator_profiles for update to authenticated
+using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+
+create policy "Published services are discoverable"
+on public.market_services for select to anon, authenticated
+using (status = 'published' or (select auth.uid()) = creator_id);
+create policy "Creators add their own services"
+on public.market_services for insert to authenticated
+with check ((select auth.uid()) = creator_id);
+create policy "Creators update their own services"
+on public.market_services for update to authenticated
+using ((select auth.uid()) = creator_id) with check ((select auth.uid()) = creator_id);
+create policy "Creators remove their own services"
+on public.market_services for delete to authenticated
+using ((select auth.uid()) = creator_id);
+
+create policy "Request participants can read"
+on public.project_requests for select to authenticated
+using ((select auth.uid()) = customer_id or (select auth.uid()) = creator_id);
+create policy "Customers create requests for published services"
+on public.project_requests for insert to authenticated
+with check (
+  (select auth.uid()) = customer_id
+  and exists (
+    select 1 from public.market_services s
+    where s.id = service_id and s.creator_id = creator_id and s.status = 'published'
+  )
+);
+create policy "Creators update requests sent to them"
+on public.project_requests for update to authenticated
+using ((select auth.uid()) = creator_id)
+with check ((select auth.uid()) = creator_id);
+
+create policy "Members manage their own saved services"
+on public.saved_services for all to authenticated
+using ((select auth.uid()) = customer_id)
+with check ((select auth.uid()) = customer_id);
+
+-- Deliberately no anon/authenticated policies on commission_ledger.
+-- Commission records must be written and settled by a trusted server-side process.
