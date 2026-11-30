@@ -3,31 +3,54 @@
 Private development branch: `creative-market-build`
 
 ## Product direction
-A curated global-ready marketplace connecting customers with independent creative professionals across branding, graphic design, web design, development, video and related disciplines. The intended platform commission is 10% of completed work.
+A curated marketplace connecting customers with independent creative professionals across branding, graphic design, web design, development, video and related disciplines. Intended platform commission: 10% of completed work.
 
 ## Current implementation
 - Responsive editorial-style marketplace interface
-- Eight sample services and sample creator identities
+- Eight clearly marked illustrative sample services
+- Live service discovery from Supabase
 - Category filters, text search and price sorting
 - Service detail view and saved-services shortlist
-- Project request form and creator-interest form
-- Browser-local persistence for prototype interactions
-- Mobile navigation and keyboard search shortcut
+- Supabase email/password authentication
+- Automatic customer profile creation on signup
+- Creator onboarding and creator-profile publishing
+- Creator service publishing to the live marketplace
+- Authenticated project requests stored in Supabase
+- Customer/creator request visibility in workspace
+- Browser-local shortlist for guests, synced for signed-in members
+- Responsive mobile navigation and keyboard search shortcut
 
-## Prototype boundary — important
-The current HTML preview is a front-end prototype. Its requests and creator interest forms save to the current browser only. They do not create accounts, contact creators or send email. There is no live payment flow and no money is collected or held. Sample profiles, ratings and service listings are illustrative, not verified marketplace participants.
+## Backend
+Marketplace schema has been applied to the existing Supabase project named **kairos ai** (`ceplegtjoiikikrccgns`). Existing KAIROS AI tables and the separate school registrations table were not modified.
 
-## Backend design
-`schema.sql` defines a proposed Supabase schema with Row Level Security for profiles, creator profiles, services, project requests, saved services and a private commission ledger. It has **not** been applied to any Supabase project. The existing Supabase projects contain other KAIROS and school-admissions data, so this schema must only be applied to a dedicated marketplace database after the target project is agreed.
+Marketplace tables:
+- `market_profiles`
+- `creator_profiles`
+- `market_services`
+- `project_requests`
+- `saved_services`
+- `commission_ledger`
 
-## Launch blockers
-1. Choose or provision a dedicated database and connect Supabase Auth.
-2. Build authenticated customer and creator dashboards.
-3. Connect service publishing, project requests and saved services to the database.
-4. Add moderation, reporting, account verification and support workflows.
-5. Add a trusted server-side commission ledger workflow; never trust browser-submitted commission values.
-6. Decide compliant payment and settlement arrangements. The prototype does not provide escrow or payment protection.
-7. Run end-to-end tests on desktop and mobile before any deployment.
+Row Level Security is enabled on all six tables. Correlated policy references were checked and corrected. The commission ledger intentionally has no client-facing policies or grants; it is reserved for a trusted server-side settlement workflow.
+
+## Important prototype and launch boundaries
+- Sample services and sample creator names are illustrative. They are not real, verified providers and cannot receive actual enquiries.
+- Live creator listings and live project requests require Supabase Auth accounts.
+- Email confirmation behaviour depends on the project's Auth settings.
+- No payment processing, escrow, customer-money custody, dispute handling or automatic commission settlement is implemented.
+- The 10% commission is a business rule to implement in a trusted server-side workflow after completion; never accept commission values from the browser.
+- No public deployment has been made from this branch.
+
+## Remaining work before launch
+1. Test real signup, email confirmation and sign-in in a browser.
+2. Test creator onboarding, listing publication, saved services and request status transitions with separate customer and creator accounts.
+3. Add creator/customer dashboards with request response actions and clearer project history.
+4. Add moderation, abuse reporting, provider verification, support and account recovery.
+5. Add trusted server-side commission records and settlement workflow.
+6. Configure auth security settings, including leaked-password protection.
+7. Decide compliant payment and settlement arrangements for supported countries.
+8. Run desktop and mobile visual and functional end-to-end tests.
+9. Review the unrelated existing `public.rls_auto_enable()` security-definer function in the KAIROS AI project separately; it predates this marketplace work and was not changed.
 
 ## Local preview
-Open `index.html` in a modern browser. The current prototype has no build step.
+Open `index.html` in a modern browser. The page loads Supabase JS v2 from jsDelivr and uses the project's public publishable key. Do not place a Supabase secret/service-role key in browser code.
