@@ -131,10 +131,7 @@ create policy "Creator profiles are public"
 on public.creator_profiles for select to anon, authenticated using (true);
 create policy "Creators manage their own profile"
 on public.creator_profiles for insert to authenticated
-with check (
-  (select auth.uid()) = user_id
-  and exists (select 1 from public.market_profiles p where p.user_id = public.creator_profiles.user_id and p.role in ('creator','admin'))
-);
+with check ((select auth.uid()) = user_id);
 create policy "Creators update their own profile"
 on public.creator_profiles for update to authenticated
 using ((select auth.uid()) = user_id)
