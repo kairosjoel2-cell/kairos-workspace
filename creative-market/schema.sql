@@ -103,8 +103,9 @@ alter table public.project_requests enable row level security;
 alter table public.saved_services enable row level security;
 alter table public.commission_ledger enable row level security;
 
-create policy "Profiles are visible to signed-in members"
-on public.market_profiles for select to authenticated using (true);
+create policy "Creator profiles and own profile are discoverable"
+on public.market_profiles for select to anon, authenticated
+using (role = 'creator' or (select auth.uid()) = user_id);
 create policy "Members create their own profile"
 on public.market_profiles for insert to authenticated with check ((select auth.uid()) = user_id);
 create policy "Members update their own profile"
@@ -115,17 +116,27 @@ create policy "Creator profiles are public"
 on public.creator_profiles for select to anon, authenticated using (true);
 create policy "Creators manage their own profile"
 on public.creator_profiles for insert to authenticated
-with check ((select auth.uid()) = user_id);
+with check (
+  (select auth.uid()) = user_id
+  and exists (select 1 from public.market_profiles p where p.user_id = user_id and p.role = 'creator')
+);
 create policy "Creators update their own profile"
 on public.creator_profiles for update to authenticated
-using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+using ((select auth.uid()) = user_id)
+with check (
+  (select auth.uid()) = user_id
+  and exists (select 1 from public.market_profiles p where p.user_id = user_id and p.role = 'creator')
+);
 
 create policy "Published services are discoverable"
 on public.market_services for select to anon, authenticated
 using (status = 'published' or (select auth.uid()) = creator_id);
 create policy "Creators add their own services"
 on public.market_services for insert to authenticated
-with check ((select auth.uid()) = creator_id);
+with check (
+  (select auth.uid()) = creator_id
+  and exists (select 1 from public.creator_profiles p where p.user_id = creator_id)
+);
 create policy "Creators update their own services"
 on public.market_services for update to authenticated
 using ((select auth.uid()) = creator_id) with check ((select auth.uid()) = creator_id);
@@ -149,6 +160,45 @@ create policy "Creators update requests sent to them"
 on public.project_requests for update to authenticated
 using ((select auth.uid()) = creator_id)
 with check ((select auth.uid()) = creator_id);
+create policy "Customers confirm delivered work"
+on public.project_requests for update to authenticated
+using ((select auth.uid()) = customer_id)
+with check ((select auth.uid()) = customer_id);
+
+create or replace function public.guard_project_request_transition()
+returns trigger language plpgsql set search_path = '' as $
+begin
+  if new.service_id is distinct from old.service_id
+    or new.customer_id is distinct from old.customer_id
+    or new.creator_id is distinct from old.creator_id
+    or new.brief is distinct from old.brief
+    or new.budget_amount is distinct from old.budget_amount
+    or new.currency is distinct from old.currency
+    or new.requested_timeline is distinct from old.requested_timeline then
+    raise exception 'Project request details cannot be changed after submission';
+  end if;
+
+  if (select auth.uid()) = old.creator_id then
+    if not (
+      (old.status = 'requested' and new.status in ('accepted','declined'))
+      or (old.status = 'accepted' and new.status in ('in_progress','cancelled'))
+      or (old.status = 'in_progress' and new.status in ('delivered','cancelled'))
+    ) then
+      raise exception 'This creator status transition is not allowed';
+    end if;
+  elsif (select auth.uid()) = old.customer_id then
+    if old.status <> 'delivered' or new.status not in ('completed','cancelled') then
+      raise exception 'Customers can only confirm or cancel delivered work';
+    end if;
+  else
+    raise exception 'Not allowed to update this project request';
+  end if;
+  return new;
+end;
+$;
+
+create trigger project_requests_guard_update before update on public.project_requests
+for each row execute function public.guard_project_request_transition();
 
 create policy "Members manage their own saved services"
 on public.saved_services for all to authenticated
