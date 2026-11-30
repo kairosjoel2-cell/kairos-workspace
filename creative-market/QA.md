@@ -19,6 +19,7 @@ Private branch: `creative-market-build`
 ## Database tests completed
 - [x] Signup trigger creates a customer profile.
 - [x] Creator profile insertion safely promotes the signed-in user to creator.
+- [x] Creator can insert a published listing after creator-profile onboarding.
 - [x] Customer can submit a request for a published service.
 - [x] Creator can accept only with an agreed project amount.
 - [x] Creator can move a request through in-progress and delivered.
@@ -27,6 +28,7 @@ Private branch: `creative-market-build`
 - [x] A $100 test project produced a $10 pending commission entry.
 - [x] Customer and creator can exchange project messages.
 - [x] Admin-only RLS policies are present for moderation and commission review.
+- [ ] Verify admin RLS with a real owner account carrying the trusted app_metadata claim.
 - [x] Commission ledger Data API grants are restricted to trusted service role and admin access.
 - [x] Commission ledger is inaccessible to anon/authenticated roles and remains available to service_role.
 - [x] Test users and test rows were rolled back.
