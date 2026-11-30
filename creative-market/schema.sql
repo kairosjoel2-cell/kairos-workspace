@@ -205,5 +205,14 @@ on public.saved_services for all to authenticated
 using ((select auth.uid()) = customer_id)
 with check ((select auth.uid()) = customer_id);
 
+
+-- Explicit Data API grants. RLS remains the row-level security boundary.
+grant select on public.market_profiles, public.creator_profiles, public.market_services to anon;
+grant select, insert, update on public.market_profiles, public.creator_profiles to authenticated;
+grant select, insert, update, delete on public.market_services to authenticated;
+grant select, insert, update on public.project_requests to authenticated;
+grant select, insert, update, delete on public.saved_services to authenticated;
+-- No grants are given to anon/authenticated for the private commission ledger.
+
 -- Deliberately no anon/authenticated policies on commission_ledger.
 -- Commission records must be written and settled by a trusted server-side process.
