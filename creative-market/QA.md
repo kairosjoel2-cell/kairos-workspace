@@ -5,6 +5,8 @@ Private branch: `creative-market-build`
 ## Automated/static checks completed
 - [x] Inline JavaScript parses successfully.
 - [x] CSS braces are balanced.
+- [x] Static HTML IDs are unique.
+- [x] Keyboard-accessible service cards and dialog semantics are present.
 - [x] Desktop/mobile breakpoints and viewport metadata are present.
 - [x] Marketplace search, category filters and sorting render in a mocked browser environment.
 - [x] Live service data mapping and service detail modal pass mocked tests.
@@ -14,6 +16,7 @@ Private branch: `creative-market-build`
 - [x] Project chat open/send flow passes mocked interaction tests.
 - [x] Creator listing edit/pause/republish controls are present.
 - [x] Mocked admin dashboard tests pass for report review and commission settlement controls.
+- [x] User-supplied listing titles and creator names are escaped in rendered cards (XSS smoke test).
 - [x] Report submission UI and admin report actions are present.
 
 ## Database tests completed
