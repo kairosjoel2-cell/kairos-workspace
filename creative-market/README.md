@@ -20,6 +20,8 @@ A curated marketplace connecting customers with independent creative professiona
 - Creator/customer request workflow: accept with agreed price, start, deliver, confirm completion
 - Private 10% commission ledger entry created only when a customer confirms completion
 - Customer/creator request visibility in workspace
+- Private project messaging limited to the customer and assigned creator
+- Creator listing management: edit details, pause and republish
 - Browser-local shortlist for guests, synced for signed-in members
 - Responsive mobile navigation and keyboard search shortcut
 
@@ -35,6 +37,8 @@ Marketplace tables:
 - `market_services`
 - `project_requests`
 - `saved_services`
+
+- `project_messages`
 - `commission_ledger`
 
 Row Level Security is enabled on all six tables. Correlated policy references were checked and corrected. The commission ledger intentionally has no client-facing policies or grants; it is reserved for a trusted server-side settlement workflow.
