@@ -107,7 +107,6 @@ $('#content').addEventListener('submit',async e=>{
    return;
   }
   if(f.id==='creatorProfileForm'){
-   const {error:promoteError}=await sb.rpc('become_market_creator');if(promoteError)throw promoteError;
    const {error}=await sb.from('creator_profiles').upsert({user_id:currentSession.user.id,headline:d.headline,bio:d.bio,skills:d.skills.split(',').map(x=>x.trim()).filter(Boolean),portfolio_url:d.portfolio_url||null},{onConflict:'user_id'});if(error)throw error;
    serviceForm();return;
   }
