@@ -3,64 +3,71 @@
 Private development branch: `creative-market-build`
 
 ## Product direction
-A curated marketplace connecting customers with independent creative professionals across branding, graphic design, web design, development, video and related disciplines. Intended platform commission: 10% of completed work.
+A premium creative-services marketplace connecting customers with independent designers, developers, videographers and other creative professionals. The intended platform commission is 10% of completed projects.
 
 ## Current implementation
-- Responsive editorial-style marketplace interface
-- Eight clearly marked illustrative sample services
+- Editorial-style responsive marketplace with a custom visual identity
+- Eight clearly marked sample services for preview; sample creators are not real providers
 - Live service discovery from Supabase
-- Category filters, text search and price sorting
-- Service detail view and saved-services shortlist
+- Category filters, search and price sorting
+- Service detail pages and saved-service shortlist
 - Supabase email/password authentication
 - Automatic customer profile creation on signup
-- Creator onboarding and creator-profile publishing
-- Creator service publishing to the live marketplace
-- Creator cover-image uploads to a public image bucket with per-creator upload paths and a 5 MB image limit
-- Authenticated project requests stored in Supabase
-- Creator/customer request workflow: accept with agreed price, start, deliver, confirm completion
-- Private 10% commission ledger entry created only when a customer confirms completion
-- Customer/creator request visibility in workspace
-- Private project messaging limited to the customer and assigned creator
-- Creator listing management: edit details, pause and republish
-- Browser-local shortlist for guests, synced for signed-in members
-- Responsive mobile navigation and keyboard search shortcut
+- Creator onboarding and public creator profiles
+- Creator service publishing, cover-image uploads, editing, pausing and republishing
+- Customer project requests saved to Supabase
+- Creator acceptance with agreed price, work-start and delivery status
+- Customer completion confirmation
+- Private project messaging between the assigned customer and creator
+- Private commission ledger entry automatically created on customer-confirmed completion
+- Customer and creator workspace with request history and actions
+- Browser-local shortlist for guests; signed-in saved services sync to Supabase
 
 ## Backend
-Marketplace schema has been applied to the existing Supabase project named **kairos ai** (`ceplegtjoiikikrccgns`). Existing KAIROS AI tables and the separate school registrations table were not modified.
+Marketplace backend is installed in the existing Supabase project **kairos ai** (`ceplegtjoiikikrccgns`). Existing KAIROS AI tables and the separate school registrations table were not modified.
 
-Marketplace tables and storage:
-- Public `market-assets` bucket for service cover images (JPG, PNG, WebP; 5 MB max)
-
-Marketplace tables:
+Tables:
 - `market_profiles`
 - `creator_profiles`
 - `market_services`
 - `project_requests`
-- `saved_services`
-
 - `project_messages`
+- `saved_services`
 - `commission_ledger`
 
-Row Level Security is enabled on all six tables. Correlated policy references were checked and corrected. The commission ledger intentionally has no client-facing policies or grants; it is reserved for a trusted server-side settlement workflow.
+Storage:
+- Public `market-assets` bucket for service cover images
+- JPG, PNG and WebP only; 5 MB maximum
+- Upload paths are scoped to each creator's user ID
 
-## Important prototype and launch boundaries
-- Sample services and sample creator names are illustrative. They are not real, verified providers and cannot receive actual enquiries.
-- Live creator listings and live project requests require Supabase Auth accounts.
-- Email confirmation behaviour depends on the project's Auth settings.
-- No payment processing, escrow, customer-money custody, dispute handling or automatic commission settlement is implemented.
-- The 10% commission rate is stored server-side. When a customer confirms completion, a database trigger records the agreed project amount and a private 10% commission entry. Settlement and proof of provider payment remain manual; never accept commission values from the browser.
-- No public deployment has been made from this branch.
+Row Level Security is enabled on all marketplace tables. Data API grants use least privilege. The commission ledger has no client access; only trusted server-side access is permitted.
 
-## Remaining work before launch
-1. Test real signup, email confirmation and sign-in in a browser.
-2. Test creator onboarding, listing publication, saved services and request status transitions with separate customer and creator accounts.
-3. Add creator/customer dashboards with request response actions and clearer project history.
-4. Add moderation, abuse reporting, provider verification, support and account recovery.
-5. Add trusted server-side commission records and settlement workflow.
-6. Configure auth security settings, including leaked-password protection.
-7. Decide compliant payment and settlement arrangements for supported countries.
-8. Run desktop and mobile visual and functional end-to-end tests.
-9. Review the unrelated existing `public.rls_auto_enable()` security-definer function in the KAIROS AI project separately; it predates this marketplace work and was not changed.
+## Commission and payment boundaries
+The creator enters the agreed project price when accepting a request. When the customer confirms delivery, a database trigger records that agreed amount and calculates a 10% commission in the private ledger. The ledger entry starts as pending.
+
+There is **no payment processing, escrow, customer-money custody, automatic settlement, or provider payout system**. Payment arrangements and commission settlement remain manual and must be agreed transparently. Do not describe the marketplace as offering payment protection.
+
+## Testing completed so far
+- Database transaction test: customer request → creator accepts with agreed amount → work starts → delivery → customer confirms → private 10% commission ledger entry. A $100 test project produced a $10 pending commission entry.
+- Creator role promotion RPC tested inside a rolled-back transaction.
+- Project-message access tested between customer and creator in a rolled-back transaction.
+- Front-end JavaScript syntax and CSS brace checks passed.
+- Mocked interaction tests passed for live service discovery, service details, project request submission, creator onboarding, listing publishing, agreed-price acceptance and customer completion actions.
+- Test records were rolled back and not retained.
+- No public deployment has been made.
+
+These are database and mocked UI tests, not yet a full real-browser end-to-end test.
+
+## Remaining launch work
+1. Test real signup, email verification and sign-in in a browser.
+2. Test creator image upload, listing management and project chat with two separate real test accounts.
+3. Add account recovery, profile editing, moderation, reporting, provider verification and support.
+4. Add notifications and richer project history.
+5. Build and test a trusted commission settlement and provider payout workflow.
+6. Configure Auth security settings, including leaked-password protection.
+7. Review the pre-existing `public.rls_auto_enable()` SECURITY DEFINER function flagged by Supabase; it was not created or changed by this marketplace work.
+8. Agree compliant payment, tax and operating arrangements for each supported country.
+9. Complete desktop/mobile visual, accessibility and real-browser tests before any deployment.
 
 ## Local preview
-Open `index.html` in a modern browser. The page loads Supabase JS v2 from jsDelivr and uses the project's public publishable key. Do not place a Supabase secret/service-role key in browser code.
+Open `index.html` in a modern browser. The page loads Supabase JS v2 from jsDelivr and uses the project's public publishable key. Never place a Supabase secret/service-role key in browser code.
